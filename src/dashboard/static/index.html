@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Tairo AI — Sybil Detector Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; display: flex; height: 100vh; }
+    #left { width: 60%; border-right: 1px solid #ddd; position: relative; }
+    #right { width: 40%; padding: 12px; overflow: auto; }
+    #graph { width: 100%; height: 100%; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 6px; font-size: 12px; }
+    th { background: #f5f5f5; }
+    .node { stroke: #fff; stroke-width: 1.5px; }
+  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://d3js.org; script-src 'self' 'unsafe-inline' https://d3js.org; style-src 'self' 'unsafe-inline'" />
+  <meta name="robots" content="noindex" />
+  <meta name="description" content="Minimal dashboard for Sybil detection demo" />
+</head>
+<body>
+  <div id="left">
+    <svg id="graph"></svg>
+  </div>
+  <div id="right">
+    <h3>Flagged Addresses</h3>
+    <div>
+      <label>Addresses (comma-separated):</label>
+      <input id="addrInput" style="width:100%" value="0x0000000000000000000000000000000000000101,0x0000000000000000000000000000000000000102" />
+      <button id="scoreBtn">Score</button>
+    </div>
+    <table id="results">
+      <thead>
+        <tr><th>Address</th><th>Score</th><th>Model</th><th>Reasons</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script>
+    const svg = d3.select("#graph");
+    const width = document.getElementById("left").clientWidth;
+    const height = document.getElementById("left").clientHeight;
+    svg.attr("width", width).attr("height", height);
+
+    function drawGraph(edges) {
+      svg.selectAll("*").remove();
+      const nodesMap = {};
+      edges.forEach(e => {
+        nodesMap[e.source] = { id: e.source };
+        nodesMap[e.target] = { id: e.target };
+      });
+      const nodes = Object.values(nodesMap);
+      const links = edges.map(e => ({ source: e.source, target: e.target, weight: e.weight }));
+      const simulation = d3.forceSimulation(nodes)
+        .force("link", d3.forceLink(links).id(d => d.id).distance(80))
+        .force("charge", d3.forceManyBody().strength(-180))
+        .force("center", d3.forceCenter(width / 2, height / 2));
+
+      const link = svg.append("g").selectAll("line")
+        .data(links).enter().append("line")
+        .attr("stroke", "#999")
+        .attr("stroke-opacity", 0.6)
+        .attr("stroke-width", d => Math.max(1, Math.min(6, d.weight)));
+
+      const node = svg.append("g").selectAll("circle")
+        .data(nodes).enter().append("circle")
+        .attr("r", 6)
+        .attr("fill", "#ff7f0e")
+        .call(drag(simulation));
+
+      node.append("title").text(d => d.id);
+
+      simulation.on("tick", () => {
+        link
+          .attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+          .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+        node.attr("cx", d => d.x).attr("cy", d => d.y);
+      });
+
+      function drag(simulation) {
+        function dragstarted(event, d) {
+          if (!event.active) simulation.alphaTarget(0.3).restart();
+          d.fx = d.x; d.fy = d.y;
+        }
+        function dragged(event, d) {
+          d.fx = event.x; d.fy = event.y;
+        }
+        function dragended(event, d) {
+          if (!event.active) simulation.alphaTarget(0);
+          d.fx = null; d.fy = null;
+        }
+        return d3.drag().on("start", dragstarted).on("drag", dragged).on("end", dragended);
+      }
+    }
+
+    async function score() {
+      const val = document.getElementById("addrInput").value.trim();
+      const addresses = val.split(",").map(s => s.trim()).filter(Boolean);
+      const resp = await fetch("/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ addresses }) });
+      const data = await resp.json();
+      const tbody = document.querySelector("#results tbody");
+      tbody.innerHTML = "";
+      let edges = [];
+      for (const addr of addresses) {
+        const r = data[addr] || {};
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${addr}</td><td>${(r.score ?? 0).toFixed(3)}</td><td>${r.model || "-"}</td><td>${(r.top_reasons || []).join(", ")}</td>`;
+        tbody.appendChild(tr);
+        if (r.neighbors) edges = edges.concat(r.neighbors);
+      }
+      drawGraph(edges);
+    }
+
+    document.getElementById("scoreBtn").addEventListener("click", score);
+    score();
+  </script>
+</body>
+</html>
+

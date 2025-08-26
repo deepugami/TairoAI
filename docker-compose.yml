@@ -1,0 +1,13 @@
+version: "3.9"
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - ALCHEMY_API_KEY=${ALCHEMY_API_KEY}
+      - ETHERSCAN_API_KEY=${ETHERSCAN_API_KEY}
+    volumes:
+      - ./examples:/app/examples
+    command: uvicorn src.api.app:app --host 0.0.0.0 --port 8000
+
