@@ -1,6 +1,3 @@
-## Tairo AI — Sybil / Fake-Wallet & Transaction Detector (EVM)
-
-An end-to-end technical overview written for clarity and easy understanding. It explains how data flows through the system, what features and models are used, how scoring works, and how to run and extend the project. The goal is to help you reason about the “why” behind each component, not just the “how”.
 
 ### What this project is
 - Detects potential Sybil behavior on Ethereum-like EVM chains by producing a per-address suspicious score.
@@ -508,8 +505,6 @@ This document complements `README.md` by focusing on architecture, data flow, co
 
 
 ---
-
-## Interview Q&A: High-impact questions and detailed topic bank
 
 ### Top 20 high-impact questions (with compact, high-signal answers)
 
